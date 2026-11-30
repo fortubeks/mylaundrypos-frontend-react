@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import cancel from "../../../assets/icons/close.svg";
 import { Button } from "../../../utils/Button";
@@ -8,6 +9,7 @@ import { cleanUpErr, RequestService } from "../../../services";
 import { MultiSelectDropDown } from "../../../utils/MultiSelectDropDown";
 
 export default function AddUpdate({ setShowCreate, item, fetch }) {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [customers, setCustomers] = useState([]);
   const [serviceItems, setServiceItems] = useState([]);
@@ -116,6 +118,11 @@ export default function AddUpdate({ setShowCreate, item, fetch }) {
       toast.success(`Order ${item ? "updated" : "added"} successfully`);
       setShowCreate(false);
     } catch (error) {
+      if (error?.response?.data?.error_code === "FREE_ORDER_LIMIT_REACHED") {
+        toast.error(error.response.data.message);
+        navigate("/dashboard/pricing");
+        return;
+      }
       console.log(error);
       cleanUpErr(error);
     } finally {

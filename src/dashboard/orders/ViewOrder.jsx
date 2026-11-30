@@ -221,6 +221,11 @@ export default function ViewOrder() {
       toast.success(`Order ${isEditing ? "updated" : "created"} successfully`);
       navigate("/dashboard/orders");
     } catch (error) {
+      if (error?.response?.data?.error_code === "FREE_ORDER_LIMIT_REACHED") {
+        toast.error(error.response.data.message);
+        navigate("/dashboard/pricing");
+        return;
+      }
       cleanUpErr(error);
     } finally {
       setLoading(false);

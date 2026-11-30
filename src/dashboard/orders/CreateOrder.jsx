@@ -261,6 +261,11 @@ export default function CreateOrder() {
       toast.success(`Order ${item ? "updated" : "added"} successfully`);
       navigate("/dashboard/orders");
     } catch (error) {
+      if (error?.response?.data?.error_code === "FREE_ORDER_LIMIT_REACHED") {
+        toast.error(error.response.data.message);
+        navigate("/dashboard/pricing");
+        return;
+      }
       console.log(error);
       // Check if error is due to incomplete business information
       if (error?.response?.status === 422 || error?.response?.status === 403) {
