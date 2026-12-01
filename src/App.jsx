@@ -24,6 +24,7 @@ import Customers from "./dashboard/customers";
 import ServiceItems from "./dashboard/serviceItems";
 import LaundryItems from "./dashboard/laundryItems";
 import Orders from "./dashboard/orders";
+import Inventory from "./dashboard/inventory";
 import CreateOrder from "./dashboard/orders/CreateOrder";
 import Settings from "./dashboard/settings";
 import Marketing from "./dashboard/marketing";
@@ -120,6 +121,10 @@ const router = createBrowserRouter([
       {
         path: "orders",
         element: <Orders />,
+      },
+      {
+        path: "inventory",
+        element: <Inventory />,
       },
       {
         path: "orders/create-order",

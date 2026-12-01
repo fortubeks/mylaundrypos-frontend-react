@@ -8,7 +8,7 @@ import { GrLineChart } from "react-icons/gr";
 import { MdOutlinePointOfSale } from "react-icons/md";
 import { FcSalesPerformance } from "react-icons/fc";
 import { RiVipCrownLine } from "react-icons/ri";
-import { FiCalendar, FiGlobe } from "react-icons/fi";
+import { FiCalendar, FiGlobe, FiBox } from "react-icons/fi";
 
 export const navLinks = [
   {
@@ -25,6 +25,11 @@ export const navLinks = [
     path: "orders",
     name: "Orders",
     icon: <MdOutlinePointOfSale className="text-lg" />,
+  },
+  {
+    path: "inventory",
+    name: "Inventory",
+    icon: <FiBox className="text-lg" />,
   },
   {
     path: "laundry-items",
