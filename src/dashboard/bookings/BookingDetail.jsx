@@ -7,6 +7,8 @@ import {
   FiDownload,
 } from "react-icons/fi";
 
+import { receiptPrintStyles } from "../../utils/receiptPrintStyles";
+
 const STATUS_COLORS = {
   pending: "bg-yellow-50 text-yellow-700 border-yellow-200",
   confirmed: "bg-blue-50 text-blue-700 border-blue-200",
@@ -53,6 +55,7 @@ function buildBookingHtml(b, items, autoPrint = false) {
     .footer { text-align: center; font-size: 11px; color: #666; margin-top: 20px; padding-top: 10px; border-top: 1px solid #ddd; }
     .no-print { text-align: center; margin-top: 20px; }
     @media print { .no-print { display: none; } .receipt { border: none; } }
+    ${receiptPrintStyles}
   </style>
 </head>
 <body>

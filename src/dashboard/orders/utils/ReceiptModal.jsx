@@ -1,6 +1,7 @@
 import { formatDate } from "./functions";
 import { useSelector } from "react-redux";
 import { IMAGE_BASE_URL } from "../../../config/env";
+import { receiptPrintStyles } from "../../../utils/receiptPrintStyles";
 
 export default function ReceiptModal({
   order,
@@ -156,6 +157,7 @@ export default function ReceiptModal({
                 display: none;
               }
             }
+            ${receiptPrintStyles}
           </style>
         </head>
         <body>

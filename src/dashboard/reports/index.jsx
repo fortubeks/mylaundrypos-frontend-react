@@ -623,7 +623,7 @@ export default function Reports() {
   const cur = summary?.current;
   const pct = summary?.percentage;
   const avgOrder =
-    cur?.total_orders > 0 ? cur.total_revenue / cur.total_orders : 0;
+    cur?.total_orders > 0 ? (cur.laundry_revenue ?? cur.total_revenue) / cur.total_orders : 0;
 
   return (
     <div className="flex flex-col h-full overflow-y-auto">
@@ -635,6 +635,7 @@ export default function Reports() {
         <BarLoader />
       ) : (
         <div className="p-5 flex flex-col gap-5">
+          <p className="text-sm text-gray-500">Total revenue includes laundry orders and retail sales. Order averages and charts below cover laundry services.</p>
           {/* Overdue alert — only if there are overdue orders */}
           {!ordersLoading && <OverdueAlert orders={allOrders} />}
 

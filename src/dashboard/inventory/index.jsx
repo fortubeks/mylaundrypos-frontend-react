@@ -44,6 +44,8 @@ const movementLabels = {
   used: "Stock used",
   wasted: "Wastage",
   adjustment: "Stock count",
+  sale: "Retail sale",
+  reclassified: "Reclassified",
 };
 const stockLabels = {
   in_stock: "In stock",
@@ -106,14 +108,16 @@ function Modal({ title, onClose, busy, children }) {
   );
 }
 
-function ItemForm({ item, onClose, onSaved, currency }) {
+function ItemForm({ item, onClose, onSaved, currency, itemType }) {
   const [form, setForm] = useState(
     item || {
+      item_type: itemType,
+      selling_price: "",
       name: "",
       sku: "",
       barcode: "",
-      category: categories[0],
-      unit: "litre",
+      category: itemType === "product" ? "Retail products" : categories[0],
+      unit: itemType === "product" ? "piece" : "litre",
       opening_quantity: "0",
       unit_cost: "0",
       reorder_level: "0",
@@ -133,6 +137,7 @@ function ItemForm({ item, onClose, onSaved, currency }) {
     setError("");
     const payload = Object.fromEntries(
       [
+        "item_type",
         "name",
         "sku",
         "barcode",
@@ -148,6 +153,8 @@ function ItemForm({ item, onClose, onSaved, currency }) {
         form[key] || (key.startsWith("reorder_") ? 0 : null),
       ]),
     );
+    payload.selling_price =
+      form.item_type === "product" ? form.selling_price : null;
     if (!item)
       Object.assign(payload, {
         opening_quantity: form.opening_quantity,
@@ -157,7 +164,7 @@ function ItemForm({ item, onClose, onSaved, currency }) {
       if (item)
         await RequestService.put(`/inventory/items/${item.id}`, payload);
       else await RequestService.post("/inventory/items", payload);
-      toast.success(item ? "Inventory item updated" : "Inventory item added");
+      toast.success(item ? "Item updated" : "Item added");
       onSaved();
     } catch (err) {
       setError(errorMessage(err));
@@ -167,11 +174,45 @@ function ItemForm({ item, onClose, onSaved, currency }) {
   };
   return (
     <Modal
-      title={item ? "Edit inventory item" : "Add inventory item"}
+      title={
+        item
+          ? "Edit item"
+          : itemType === "product"
+            ? "Add product"
+            : "Add laundry supply"
+      }
       onClose={onClose}
       busy={busy}
     >
       <form onSubmit={save} className="space-y-4 p-5">
+        <Field
+          label="Item classification"
+          hint="Laundry Supplies are used internally. Products can be sold at POS. Changing classification moves the stock and its history to that section."
+        >
+          <select
+            className={inputClass}
+            value={form.item_type || itemType}
+            onChange={(e) => change("item_type", e.target.value)}
+          >
+            <option value="supply">Laundry supply</option>
+            <option value="product">Product for sale</option>
+          </select>
+        </Field>
+        {form.item_type === "product" && (
+          <Field label={`Selling price (${currency})`}>
+            <input
+              className={inputClass}
+              type="number"
+              required
+              min="0"
+              max="999999.99"
+              step="0.01"
+              value={form.selling_price ?? ""}
+              onChange={(e) => change("selling_price", e.target.value)}
+            />
+          </Field>
+        )}
+
         <Field label="Item name">
           <input
             autoFocus
@@ -339,7 +380,13 @@ function ItemForm({ item, onClose, onSaved, currency }) {
             Cancel
           </button>
           <button className={primaryClass} disabled={busy}>
-            {busy ? "Saving…" : item ? "Save changes" : "Add item"}
+            {busy
+              ? "Saving…"
+              : item
+                ? "Save changes"
+                : itemType === "product"
+                  ? "Add product"
+                  : "Add supply"}
           </button>
         </div>
       </form>
@@ -404,7 +451,9 @@ function MovementForm({ item, initialType, currency, onClose, onSaved }) {
             }}
           >
             {Object.entries(movementLabels)
-              .filter(([key]) => key !== "opening")
+              .filter(
+                ([key]) => !["opening", "sale", "reclassified"].includes(key),
+              )
               .map(([key, label]) => (
                 <option key={key} value={key}>
                   {label}
@@ -564,7 +613,9 @@ function Pager({ data, page, onChange, busy }) {
   );
 }
 
-export default function Inventory() {
+export default function Inventory({ itemType = "supply" }) {
+  const isProduct = itemType === "product";
+  const title = isProduct ? "Product Inventory" : "Laundry Supplies";
   const [tab, setTab] = useState("stock");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -611,13 +662,14 @@ export default function Inventory() {
 
   const stockParams = useCallback(
     (currentPage = page, perPage = 20) => ({
+      item_type: itemType,
       search: query,
       status,
       category,
       page: currentPage,
       per_page: perPage,
     }),
-    [query, status, category, page],
+    [query, status, category, page, itemType],
   );
   useEffect(() => {
     let cancelled = false;
@@ -633,6 +685,7 @@ export default function Inventory() {
           if (!cancelled) setStock(res.data.data);
         } else {
           const filters = {
+            item_type: itemType,
             item_id: historyFilter.item_id,
             type: historyFilter.type,
             from: historyFilter.from,
@@ -660,7 +713,7 @@ export default function Inventory() {
     return () => {
       cancelled = true;
     };
-  }, [tab, stockParams, historyFilter, historyPage, refresh]);
+  }, [tab, stockParams, historyFilter, historyPage, refresh, itemType]);
 
   const showHistory = (item) => {
     setHistoryFilter({
@@ -712,6 +765,7 @@ export default function Inventory() {
           "Quantity",
           "Low-stock threshold",
           "Suggested reorder",
+          "Selling price",
           "Average unit cost",
           "Stock value",
           "Currency",
@@ -738,6 +792,7 @@ export default function Inventory() {
             item.quantity,
             item.reorder_level,
             item.reorder_quantity,
+            item.selling_price ?? "",
             item.unit_cost,
             item.stock_value,
             result.currency,
@@ -762,7 +817,7 @@ export default function Inventory() {
       );
       const link = document.createElement("a");
       link.href = url;
-      link.download = `inventory-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = `${itemType === "product" ? "products" : "laundry-supplies"}-${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
@@ -778,10 +833,12 @@ export default function Inventory() {
         <div>
           <h1 className="text-xl font-bold flex items-center gap-2">
             <FiBox className="text-emerald-600" />
-            Inventory
+            {title}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            Keep supplies stocked and account for every change.
+            {isProduct
+              ? "Manage products for sale, selling prices and retail stock."
+              : "Keep laundry supplies stocked and account for every change."}
           </p>
         </div>
         <div className="flex gap-2">
@@ -789,7 +846,7 @@ export default function Inventory() {
             className={buttonClass}
             onClick={() => setRefresh((value) => value + 1)}
             disabled={loading}
-            aria-label="Refresh inventory"
+            aria-label={`Refresh ${title}`}
           >
             <FiRefreshCw />
           </button>
@@ -798,7 +855,7 @@ export default function Inventory() {
             onClick={() => setModal({ type: "item" })}
           >
             <FiPlus />
-            Add item
+            {isProduct ? "Add product" : "Add supply"}
           </button>
         </div>
       </div>
@@ -847,7 +904,7 @@ export default function Inventory() {
       <div
         className="border-b flex gap-6 mb-4"
         role="tablist"
-        aria-label="Inventory views"
+        aria-label={`${title} views`}
       >
         {[
           { key: "stock", label: "Stock overview" },
@@ -867,7 +924,7 @@ export default function Inventory() {
       {tab === "stock" ? (
         <div className="flex flex-wrap gap-3 mb-4">
           <label className="relative flex-1 min-w-[220px]">
-            <span className="sr-only">Search inventory</span>
+            <span className="sr-only">Search {title}</span>
             <FiSearch className="absolute left-3 top-3 text-gray-400" />
             <input
               className={`${inputClass} !pl-9`}
@@ -1000,7 +1057,9 @@ export default function Inventory() {
               <h2 className="font-semibold">
                 {query || category || status !== "all"
                   ? "No items match these filters"
-                  : "Start with your laundry supplies"}
+                  : isProduct
+                    ? "Add your first product for sale"
+                    : "Start with your laundry supplies"}
               </h2>
               <p className="text-sm text-gray-500 mt-2 mb-4">
                 Track detergent, chemicals, hangers, bags and packaging in one
@@ -1011,7 +1070,7 @@ export default function Inventory() {
                 onClick={() => setModal({ type: "item" })}
               >
                 <FiPlus />
-                Add item
+                {isProduct ? "Add product" : "Add supply"}
               </button>
             </div>
           ) : (
@@ -1047,6 +1106,11 @@ export default function Inventory() {
                           {item.sku ? `${item.sku} · ` : ""}
                           {item.category}
                         </p>
+                        {isProduct && (
+                          <p className="text-xs text-emerald-700 mt-1">
+                            Selling price: {money(item.selling_price)}
+                          </p>
+                        )}
                         {item.barcode && (
                           <p className="text-xs text-gray-400 mt-1">
                             Barcode: {item.barcode}
@@ -1254,6 +1318,7 @@ export default function Inventory() {
         <ItemForm
           item={modal.item}
           currency={stock.currency}
+          itemType={itemType}
           onClose={() => setModal(null)}
           onSaved={saved}
         />

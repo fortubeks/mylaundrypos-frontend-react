@@ -1,7 +1,9 @@
 import Fuse from "fuse.js";
 
 export const appRoutes = [
-  "/dashboard/inventory",
+  "/dashboard/laundry-supplies",
+  "/dashboard/product-inventory",
+  "/dashboard/pos",
   "/dashboard/get-started",
   "/dashboard/unauthorized",
   "/dashboard/help-center",

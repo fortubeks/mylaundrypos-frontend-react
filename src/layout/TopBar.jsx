@@ -14,6 +14,9 @@ import { NotificationService } from "../services/notification";
 import { IMAGE_BASE_URL } from "../config/env";
 
 const PAGE_TITLES = {
+  pos: "Point of Sale",
+  "laundry-supplies": "Laundry Supplies",
+  "product-inventory": "Product Inventory",
   dashboard: "Dashboard",
   customers: "Customers",
   orders: "Orders",

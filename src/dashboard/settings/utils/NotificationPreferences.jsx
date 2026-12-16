@@ -85,7 +85,7 @@ export default function NotificationPreferences() {
         [`customer_order_${channel}_notifications`]: enabled,
       });
       setCustomerChannels((current) => ({ ...current, [channel]: enabled }));
-      toast.success(`Customer ${channel === "sms" ? "SMS" : "WhatsApp"} confirmations ${enabled ? "enabled" : "disabled"}`);
+      toast.success(`Customer ${channel === "sms" ? "SMS" : "WhatsApp"} notifications ${enabled ? "enabled" : "disabled"}`);
     } catch (err) {
       cleanUpErr(err);
     } finally {
@@ -166,12 +166,12 @@ export default function NotificationPreferences() {
         </button>
       </div>
       <div className="border-t pt-4 flex flex-col gap-4">
-        <p className="text-sm font-semibold text-[#292D32]">Customer order confirmations</p>
+        <p className="text-sm font-semibold text-[#292D32]">Customer order notifications</p>
         <p className="text-xs text-gray-500">
-          Send a confirmation to the customer's phone number when a new order is created.
+          SMS confirms new orders. WhatsApp sends new-order confirmations and order status updates to the customer's phone number.
         </p>
         {[{ channel: "sms", label: "Customer SMS confirmations" },
-          { channel: "whatsapp", label: "Customer WhatsApp confirmations" }].map(({ channel, label }) => (
+          { channel: "whatsapp", label: "Customer WhatsApp notifications" }].map(({ channel, label }) => (
           <div key={channel} className="flex items-center justify-between gap-4">
             <p className="text-sm font-medium text-[#292D32]">{label}</p>
             <button

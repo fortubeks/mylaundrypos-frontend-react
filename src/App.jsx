@@ -25,6 +25,7 @@ import ServiceItems from "./dashboard/serviceItems";
 import LaundryItems from "./dashboard/laundryItems";
 import Orders from "./dashboard/orders";
 import Inventory from "./dashboard/inventory";
+import PointOfSale from "./dashboard/pos";
 import CreateOrder from "./dashboard/orders/CreateOrder";
 import Settings from "./dashboard/settings";
 import Marketing from "./dashboard/marketing";
@@ -124,7 +125,19 @@ const router = createBrowserRouter([
       },
       {
         path: "inventory",
-        element: <Inventory />,
+        element: <Navigate to="/dashboard/laundry-supplies" replace />,
+      },
+      {
+        path: "laundry-supplies",
+        element: <Inventory key="supplies" itemType="supply" />,
+      },
+      {
+        path: "product-inventory",
+        element: <Inventory key="products" itemType="product" />,
+      },
+      {
+        path: "pos",
+        element: <PointOfSale />,
       },
       {
         path: "orders/create-order",

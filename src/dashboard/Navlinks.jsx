@@ -27,8 +27,18 @@ export const navLinks = [
     icon: <MdOutlinePointOfSale className="text-lg" />,
   },
   {
-    path: "inventory",
-    name: "Inventory",
+    path: "pos",
+    name: "Point of Sale",
+    icon: <MdOutlinePointOfSale className="text-lg" />,
+  },
+  {
+    path: "product-inventory",
+    name: "Product Inventory",
+    icon: <FiBox className="text-lg" />,
+  },
+  {
+    path: "laundry-supplies",
+    name: "Laundry Supplies",
     icon: <FiBox className="text-lg" />,
   },
   {
