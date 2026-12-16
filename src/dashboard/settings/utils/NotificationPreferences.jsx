@@ -11,6 +11,7 @@ export default function NotificationPreferences() {
   const [customerChannels, setCustomerChannels] = useState({ sms: false, whatsapp: false });
   const [smsUsername, setSmsUsername] = useState("");
   const [smsApiKey, setSmsApiKey] = useState("");
+  const [smsSender, setSmsSender] = useState("");
   const [smsApiConfigured, setSmsApiConfigured] = useState(false);
   const [fetching, setFetching] = useState(true);
 
@@ -21,6 +22,7 @@ export default function NotificationPreferences() {
         const setting = res.data?.data?.setting;
         if (setting) {
           setSmsUsername(setting.sms_api_username || "");
+          setSmsSender(setting.sms_sender || "");
           setSmsApiConfigured(Boolean(setting.sms_api_configured));
           setCustomerChannels({
             sms: Boolean(setting.customer_order_sms_notifications),
@@ -86,9 +88,15 @@ export default function NotificationPreferences() {
     const enabled = !customerChannels[channel];
     setLoading((current) => ({ ...current, [channel]: true }));
     try {
-      await RequestService.put("/user/settings/notification-preferences", {
+      const response = await RequestService.put("/user/settings/notification-preferences", {
         [`customer_order_${channel}_notifications`]: enabled,
       });
+      const savedValue =
+        response.data?.data?.[`customer_order_${channel}_notifications`];
+      if (savedValue !== enabled) {
+        toast.error("The server did not confirm saving this notification preference. Please try again later.");
+        return;
+      }
       setCustomerChannels((current) => ({ ...current, [channel]: enabled }));
       toast.success(`Customer ${channel === "sms" ? "SMS" : "WhatsApp"} notifications ${enabled ? "enabled" : "disabled"}`);
     } catch (err) {
@@ -102,7 +110,10 @@ export default function NotificationPreferences() {
     event.preventDefault();
     setLoading((current) => ({ ...current, smsCredentials: true }));
     try {
-      const credentials = { sms_api_username: smsUsername };
+      const credentials = {
+        sms_api_username: smsUsername,
+        sms_sender: smsSender.trim() || undefined,
+      };
       if (smsApiKey) credentials.sms_api_key = smsApiKey;
       await RequestService.put("/user/settings/sms-credentials", credentials);
       setSmsApiKey("");
@@ -240,6 +251,17 @@ export default function NotificationPreferences() {
                 maxLength={255}
                 required={!smsApiConfigured}
                 placeholder={smsApiConfigured ? "Saved key — enter a new key to replace it" : ""}
+                className="rounded-md border border-gray-300 px-3 py-2 text-sm font-normal"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-[#292D32]">
+              SMS sender name (max 11 characters)
+              <input
+                type="text"
+                value={smsSender}
+                onChange={(event) => setSmsSender(event.target.value.substring(0, 11))}
+                maxLength={11}
+                placeholder="e.g. MyLaundry"
                 className="rounded-md border border-gray-300 px-3 py-2 text-sm font-normal"
               />
             </label>
