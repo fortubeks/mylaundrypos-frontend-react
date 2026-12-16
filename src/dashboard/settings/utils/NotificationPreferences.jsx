@@ -9,6 +9,9 @@ export default function NotificationPreferences() {
   const [orderEmailEnabled, setOrderEmailEnabled] = useState(true);
   const [loading, setLoading] = useState({ booking: false, order: false });
   const [customerChannels, setCustomerChannels] = useState({ sms: false, whatsapp: false });
+  const [smsUsername, setSmsUsername] = useState("");
+  const [smsApiKey, setSmsApiKey] = useState("");
+  const [smsApiConfigured, setSmsApiConfigured] = useState(false);
   const [fetching, setFetching] = useState(true);
 
   useEffect(() => {
@@ -17,6 +20,8 @@ export default function NotificationPreferences() {
         const res = await RequestService.get("/user/settings");
         const setting = res.data?.data?.setting;
         if (setting) {
+          setSmsUsername(setting.sms_api_username || "");
+          setSmsApiConfigured(Boolean(setting.sms_api_configured));
           setCustomerChannels({
             sms: Boolean(setting.customer_order_sms_notifications),
             whatsapp: Boolean(setting.customer_order_whatsapp_notifications),
@@ -90,6 +95,23 @@ export default function NotificationPreferences() {
       cleanUpErr(err);
     } finally {
       setLoading((current) => ({ ...current, [channel]: false }));
+    }
+  };
+
+  const handleSmsCredentialsSave = async (event) => {
+    event.preventDefault();
+    setLoading((current) => ({ ...current, smsCredentials: true }));
+    try {
+      const credentials = { sms_api_username: smsUsername };
+      if (smsApiKey) credentials.sms_api_key = smsApiKey;
+      await RequestService.put("/user/settings/sms-credentials", credentials);
+      setSmsApiKey("");
+      setSmsApiConfigured(true);
+      toast.success("eBulkSMS credentials saved");
+    } catch (err) {
+      cleanUpErr(err);
+    } finally {
+      setLoading((current) => ({ ...current, smsCredentials: false }));
     }
   };
 
@@ -187,6 +209,49 @@ export default function NotificationPreferences() {
             </button>
           </div>
         ))}
+        {fetching ? null : (
+          <form onSubmit={handleSmsCredentialsSave} className="border-t pt-4 flex flex-col gap-3">
+            <div>
+              <p className="text-sm font-semibold text-[#292D32]">eBulkSMS API credentials</p>
+              <p className="text-xs text-gray-500 mt-1">
+                Enter the eBulkSMS username and API key used to send customer order SMS.
+                {smsApiConfigured ? " A key is saved; leave the key field blank to keep it." : ""}
+              </p>
+            </div>
+            <label className="flex flex-col gap-1 text-xs font-medium text-[#292D32]">
+              eBulkSMS username
+              <input
+                type="text"
+                value={smsUsername}
+                onChange={(event) => setSmsUsername(event.target.value)}
+                autoComplete="username"
+                maxLength={255}
+                required
+                className="rounded-md border border-gray-300 px-3 py-2 text-sm font-normal"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-[#292D32]">
+              eBulkSMS API key
+              <input
+                type="password"
+                value={smsApiKey}
+                onChange={(event) => setSmsApiKey(event.target.value)}
+                autoComplete="new-password"
+                maxLength={255}
+                required={!smsApiConfigured}
+                placeholder={smsApiConfigured ? "Saved key — enter a new key to replace it" : ""}
+                className="rounded-md border border-gray-300 px-3 py-2 text-sm font-normal"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={fetching || loading.smsCredentials || !smsUsername.trim() || (!smsApiConfigured && !smsApiKey)}
+              className="self-start rounded-md bg-[#00BE9C] px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading.smsCredentials ? "Saving..." : "Save SMS credentials"}
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );
