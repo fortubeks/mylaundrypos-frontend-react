@@ -1,3 +1,4 @@
+import ReceivingBank from "../../ReceivingBank";
 import { useState } from "react";
 import cancel from "../../../assets/icons/close.svg";
 import { Button } from "../../../utils/Button";
@@ -7,17 +8,21 @@ import { cleanUpErr, RequestService } from "../../../services";
 
 export default function AddPayment({ setShowModal, fetch, order }) {
   const [amount, setAmount] = useState(0);
-  const [mode, setMode] = useState("");
+  const [bank, setBank] = useState("");
+  const [mode, setMode] = useState("cash");
   const [details, setDetails] = useState("");
   const [loading, setLoading] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
 
+    if (loading || (mode === "bank_transfer" && !bank)) return;
+    setLoading(true);
     try {
       const response = await RequestService.post(`/orders/payments`, {
         order_id: order.id,
         mode_of_payment: mode,
+        collection_account_id: mode === "bank_transfer" ? bank : undefined,
         amount: amount,
         notes: details,
       });
@@ -49,15 +54,42 @@ export default function AddPayment({ setShowModal, fetch, order }) {
           Fill the form to add a new payment
         </p>
       </div>
-      <form className="flex flex-col w-full gap-5 grow px-5 mt-5">
+      <form
+        onSubmit={submit}
+        className="flex flex-col w-full gap-5 grow px-5 mt-5"
+      >
         <div className="flex flex-col gap-5">
           <div className="space-y-2">
             <span>Amount</span>
-            <Input type="number" selected={amount} setSelected={setAmount} />
+            <input
+              aria-label="Amount"
+              className="block w-full border rounded-lg p-2"
+              type="number"
+              required
+              min="0.01"
+              step="0.01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </div>
           <div className="space-y-2">
             <span>Mode of Payment</span>
-            <Input type="text" selected={mode} setSelected={setMode} />
+            <select
+              className="block w-full border rounded-lg p-2"
+              value={mode}
+              onChange={(e) => setMode(e.target.value)}
+            >
+              <option value="cash">Cash</option>
+              <option value="card">Card</option>
+              <option value="bank_transfer">Bank transfer</option>
+            </select>
+            {mode === "bank_transfer" && (
+              <ReceivingBank
+                value={bank}
+                onChange={setBank}
+                disabled={loading}
+              />
+            )}
           </div>
           <div className="space-y-2 md:col-span-2">
             <span>Details (optional)</span>
@@ -68,7 +100,7 @@ export default function AddPayment({ setShowModal, fetch, order }) {
           <Button
             name="Add Payment"
             width="100%"
-            onClick={submit}
+            type="submit"
             loading={loading}
           />
         </div>

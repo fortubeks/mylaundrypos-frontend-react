@@ -26,9 +26,6 @@ export default function LandingPageEditor() {
           name: data.name || "",
           tagline: data.tagline || "",
           description: data.description || "",
-          bank_name: data.bank_name || "",
-          account_number: data.account_number || "",
-          account_name: data.account_name || "",
           instagram: data.instagram || "",
           facebook: data.facebook || "",
           whatsapp: data.whatsapp || "",
@@ -276,27 +273,8 @@ export default function LandingPageEditor() {
 
         {/* Bank details */}
         <Section title="Payment Details">
-          <p className="text-xs text-gray-500 -mt-1 mb-1">
-            Customers will see these details after booking to transfer payment.
-          </p>
-          <Field
-            label="Bank Name"
-            placeholder="e.g. First Bank"
-            value={form.bank_name}
-            onChange={(v) => setForm({ ...form, bank_name: v })}
-          />
-          <Field
-            label="Account Number"
-            placeholder="0123456789"
-            value={form.account_number}
-            onChange={(v) => setForm({ ...form, account_number: v })}
-          />
-          <Field
-            label="Account Name"
-            placeholder="e.g. Demo Laundry Services"
-            value={form.account_name}
-            onChange={(v) => setForm({ ...form, account_name: v })}
-          />
+          <p>{laundry.account_number ? laundry.bank_name + " · " + laundry.account_number : "No booking account selected."}</p>
+          <a href="/dashboard/settings" className="text-primary">Manage bank accounts and pickup areas in Settings</a>
         </Section>
 
         {/* Social links */}

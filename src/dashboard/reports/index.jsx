@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Filter from "../../utils/Filter";
+import {
+  groupCollections,
+  reportRows,
+  exportExcel,
+  printReport,
+} from "./export";
+import toast from "../../utils/Toast";
 import { BarLoader } from "../../utils/Loader";
 import { cleanUpErr, RequestService } from "../../services";
 import {
@@ -32,7 +38,14 @@ import {
 } from "date-fns";
 
 // ─── Constants ───────────────────────────────────────────────────
-const PERIODS = ["All Time", "Today", "This Week", "This Month", "This Year"];
+const PERIODS = [
+  "All Time",
+  "Today",
+  "This Week",
+  "This Month",
+  "This Year",
+  "Custom",
+];
 
 const STATUS_META = {
   pending: {
@@ -76,6 +89,7 @@ const fmtShort = (n) => {
 
 // ─── Period helpers ──────────────────────────────────────────────
 const PERIOD_PARAM = {
+  Custom: "custom",
   Today: "today",
   "This Week": "week",
   "This Month": "month",
@@ -121,8 +135,15 @@ function getOrderRevenue(order) {
   return Number.isFinite(revenue) ? revenue : 0;
 }
 
-function filterByPeriod(orders, period) {
-  const range = getPeriodRange(period);
+function filterByPeriod(orders, period, dates, summary) {
+  const range = summary?.range_start
+    ? { start: parseISO(summary.range_start), end: parseISO(summary.range_end) }
+    : period === "Custom"
+      ? {
+          start: parseISO(dates.start_date),
+          end: endOfDay(parseISO(dates.end_date)),
+        }
+      : getPeriodRange(period);
   if (!range) return orders;
   return orders.filter((o) => {
     const date = getOrderDate(o);
@@ -133,6 +154,17 @@ function filterByPeriod(orders, period) {
 function buildTrendBuckets(orders, period) {
   const now = new Date();
 
+  if (period === "Custom") {
+    const days = new Map();
+    for (const order of orders) {
+      const key = format(getOrderDate(order), "yyyy-MM-dd");
+      const day = days.get(key) ?? { label: key, revenue: 0, orders: 0 };
+      day.revenue += getOrderRevenue(order);
+      day.orders++;
+      days.set(key, day);
+    }
+    return [...days.values()].sort((a, b) => a.label.localeCompare(b.label));
+  }
   if (period === "Today") {
     const slots = [
       { label: "Morning", hours: [6, 7, 8, 9, 10, 11] },
@@ -228,7 +260,7 @@ function buildTrendBuckets(orders, period) {
 }
 
 function computeTopServices(orders) {
-  const map = {};
+  const map = Object.create(null);
   orders.forEach((order) => {
     (order.items ?? []).forEach((item) => {
       const name = item.service_item?.name ?? "Other";
@@ -240,17 +272,6 @@ function computeTopServices(orders) {
   return Object.values(map)
     .sort((a, b) => b.revenue - a.revenue)
     .slice(0, 6);
-}
-
-function computePaymentMethods(orders) {
-  const map = {};
-  orders.forEach((order) => {
-    (order.payments ?? []).forEach((p) => {
-      const mode = p.mode_of_payment ?? "Unknown";
-      map[mode] = (map[mode] ?? 0) + +p.amount;
-    });
-  });
-  return Object.entries(map).sort((a, b) => b[1] - a[1]);
 }
 
 function computeOverdue(orders) {
@@ -466,12 +487,13 @@ function TopServices({ orders }) {
   );
 }
 
-function PaymentMethods({ orders }) {
-  const methods = useMemo(() => computePaymentMethods(orders), [orders]);
+function PaymentMethods({ methods, title }) {
   const total = methods.reduce((s, [, v]) => s + v, 0) || 1;
   return (
     <div className="bg-white border border-[#EFEFEF] rounded-2xl p-5 flex flex-col gap-4">
-      <p className="text-sm font-semibold text-[#212121]">Payment Methods</p>
+      <p className="text-sm font-semibold text-[#212121]">
+        {title} · {fmtCurrency(methods.length ? total : 0)}
+      </p>
       {methods.length === 0 ? (
         <p className="text-xs text-[#bbb] text-center py-4">
           No payment data yet.
@@ -557,22 +579,36 @@ export default function Reports() {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [summary, setSummary] = useState(null);
+  const [ordersFailed, setOrdersFailed] = useState(false);
   const [allOrders, setAllOrders] = useState([]);
 
-  // Fetch summary stats (re-fetches on period change)
-  const fetchSummary = useCallback(async () => {
+  const today = format(new Date(), "yyyy-MM-dd");
+  const [dates, setDates] = useState({ start_date: today, end_date: today });
+  const invalid =
+    period === "Custom" &&
+    (!dates.start_date || !dates.end_date || dates.start_date > dates.end_date);
+  useEffect(() => {
+    let active = true;
+    setSummary(null);
+    if (invalid) return;
     setSummaryLoading(true);
-    try {
-      const res = await RequestService.getParam("/dashboard", {
-        period: PERIOD_PARAM[period],
+    RequestService.getParam("/dashboard", {
+      period: PERIOD_PARAM[period],
+      ...(period === "Custom" ? dates : {}),
+    })
+      .then((res) => {
+        if (active) setSummary(res.data.data.analytics);
+      })
+      .catch((err) => {
+        if (active) cleanUpErr(err);
+      })
+      .finally(() => {
+        if (active) setSummaryLoading(false);
       });
-      setSummary(res?.data?.data?.analytics ?? null);
-    } catch (e) {
-      cleanUpErr(e);
-    } finally {
-      setSummaryLoading(false);
-    }
-  }, [period]);
+    return () => {
+      active = false;
+    };
+  }, [period, dates, invalid]);
 
   // Fetch all orders once (client-side filtered for charts)
   const fetchOrders = useCallback(async () => {
@@ -596,8 +632,10 @@ export default function Reports() {
         (response) => response?.data?.data?.data ?? [],
       );
 
+      setOrdersFailed(false);
       setAllOrders([...(firstPage?.data ?? []), ...remainingOrders]);
     } catch (e) {
+      setOrdersFailed(true);
       cleanUpErr(e);
     } finally {
       setOrdersLoading(false);
@@ -605,39 +643,127 @@ export default function Reports() {
   }, []);
 
   useEffect(() => {
-    fetchSummary();
-  }, [fetchSummary]);
-  useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
 
   const filtered = useMemo(
-    () => filterByPeriod(allOrders, period),
-    [allOrders, period],
+    () => (invalid ? [] : filterByPeriod(allOrders, period, dates, summary)),
+    [allOrders, period, dates, invalid, summary],
   );
   const buckets = useMemo(
     () => buildTrendBuckets(filtered, period),
     [filtered, period],
   );
 
+  async function download(excel) {
+    const range =
+      period === "Custom"
+        ? dates.start_date + " to " + dates.end_date
+        : period + " · " + today;
+    const rows = reportRows(
+      summary,
+      range,
+      computeTopServices(filtered),
+      filtered,
+    );
+    try {
+      if (excel) await exportExcel(rows);
+      else printReport(rows);
+    } catch (err) {
+      toast.error(err.message || "Could not export report");
+    }
+  }
   const cur = summary?.current;
   const pct = summary?.percentage;
   const avgOrder =
-    cur?.total_orders > 0 ? (cur.laundry_revenue ?? cur.total_revenue) / cur.total_orders : 0;
+    cur?.total_orders > 0
+      ? (cur.laundry_revenue ?? cur.total_revenue) / cur.total_orders
+      : 0;
 
   return (
     <div className="flex flex-col h-full overflow-y-auto">
-      <div className="px-4 py-2 flex items-center justify-end border-b border-[#EFEFEF]">
-        <Filter items={PERIODS} selected={period} setSelected={setPeriod} />
+      <div className="px-4 py-3 flex flex-wrap items-center gap-3 border-b text-sm">
+        <select
+          aria-label="Report period"
+          className="border rounded-lg p-2 bg-white"
+          value={period}
+          onChange={(e) => setPeriod(e.target.value)}
+        >
+          {PERIODS.map((label) => (
+            <option key={label}>{label}</option>
+          ))}
+        </select>
+        {period === "Custom" && (
+          <>
+            <label>
+              From{" "}
+              <input
+                className="border rounded-lg p-2"
+                type="date"
+                value={dates.start_date}
+                onChange={(e) =>
+                  setDates({ ...dates, start_date: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              To{" "}
+              <input
+                className="border rounded-lg p-2"
+                type="date"
+                value={dates.end_date}
+                onChange={(e) =>
+                  setDates({ ...dates, end_date: e.target.value })
+                }
+              />
+            </label>
+          </>
+        )}
+        <button
+          disabled={!summary || ordersLoading || ordersFailed || invalid}
+          className="border rounded-lg px-3 py-2 ml-auto disabled:opacity-50"
+          onClick={() => download(false)}
+        >
+          Print / Save PDF
+        </button>
+        <button
+          disabled={!summary || ordersLoading || ordersFailed || invalid}
+          className="bg-primary text-white rounded-lg px-3 py-2 disabled:opacity-50"
+          onClick={() => download(true)}
+        >
+          Export Excel
+        </button>
       </div>
 
-      {summaryLoading && !summary ? (
+      {ordersFailed ? (
+        <button className="p-5 text-primary" onClick={fetchOrders}>
+          Could not load orders. Retry
+        </button>
+      ) : invalid ? (
+        <p className="p-5">Choose a valid start and end date.</p>
+      ) : summaryLoading ? (
         <BarLoader />
+      ) : !summary ? (
+        <p className="p-5">Report unavailable.</p>
       ) : (
         <div className="p-5 flex flex-col gap-5">
-          <p className="text-sm text-gray-500">Total revenue includes laundry orders and retail sales. Order averages and charts below cover laundry services.</p>
+          <p className="text-sm text-gray-500">
+            Total revenue includes laundry orders and retail sales. Collections
+            use the date payment was received, including payments for older
+            orders.
+          </p>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <PaymentMethods
+              title="Payment methods"
+              methods={groupCollections(summary.collections ?? [])}
+            />
+            <PaymentMethods
+              title="Bank collections"
+              methods={groupCollections(summary.collections ?? [], true)}
+            />
+          </div>
           {/* Overdue alert — only if there are overdue orders */}
-          {!ordersLoading && <OverdueAlert orders={allOrders} />}
+          {!ordersLoading && <OverdueAlert orders={filtered} />}
 
           {/* ── Key metrics ── */}
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
@@ -694,24 +820,7 @@ export default function Reports() {
             )}
           </div>
 
-          {/* ── Top services + Payment methods ── */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {ordersLoading ? (
-              <>
-                <div className="bg-white border border-[#EFEFEF] rounded-2xl p-5 h-40 flex items-center justify-center text-[#bbb] text-sm">
-                  Loading…
-                </div>
-                <div className="bg-white border border-[#EFEFEF] rounded-2xl p-5 h-40 flex items-center justify-center text-[#bbb] text-sm">
-                  Loading…
-                </div>
-              </>
-            ) : (
-              <>
-                <TopServices orders={filtered} />
-                <PaymentMethods orders={filtered} />
-              </>
-            )}
-          </div>
+          {!ordersLoading && <TopServices orders={filtered} />}
 
           {/* ── Pending orders count ── */}
           {!ordersLoading && cur?.pending_orders > 0 && (

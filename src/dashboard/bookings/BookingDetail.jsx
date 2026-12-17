@@ -83,7 +83,7 @@ function buildBookingHtml(b, items, autoPrint = false) {
     </div>
 
     ${
-      items.length > 0
+      items.length > 0 || b.pickup_area
         ? `<div class="section">
       <div class="section-title">Services Booked</div>
       <table>
@@ -97,6 +97,7 @@ function buildBookingHtml(b, items, autoPrint = false) {
         </thead>
         <tbody>${rows}</tbody>
       </table>
+      ${b.pickup_area ? '<div class="row">Pickup transport · ₦' + Number(b.transport_fee).toLocaleString() + '</div>' : ""}
       <div class="total-row">
         <span>TOTAL:</span>
         <span>₦${total}</span>
@@ -260,6 +261,7 @@ export default function BookingDetail({
                 </span>
               </div>
             ))}
+            {b.pickup_area && <p>Pickup · {b.pickup_area} — ₦{Number(b.transport_fee).toLocaleString()}</p>}
             <div className="flex justify-between pt-2 font-bold text-base">
               <span>Total</span>
               <span className="text-primary">

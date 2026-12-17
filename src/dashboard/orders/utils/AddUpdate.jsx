@@ -68,8 +68,8 @@ export default function AddUpdate({ setShowCreate, item, fetch }) {
       (acc, curr) => acc + (Number(curr.subtotal) || 0),
       0
     );
-    setForm((prev) => ({ ...prev, total_amount: total }));
-  }, [form.items]);
+    setForm((prev) => ({ ...prev, total_amount: total + Number(item?.transport_fee || 0) }));
+  }, [form.items, item?.transport_fee]);
 
   useEffect(() => {
     const fetch = async () => {
@@ -278,7 +278,7 @@ export default function AddUpdate({ setShowCreate, item, fetch }) {
           </div>
         )}
         <div className="flex justify-between items-center">
-          <h4 className="font-bold text-lg">Total Amount</h4>
+          <h4 className="font-bold text-lg">Total Amount{item?.pickup_area && <small className="block text-xs">Includes pickup · {item.pickup_area} · ₦{Number(item.transport_fee).toLocaleString()}</small>}</h4>
           <span className="font-bold text-xl">₦{form.total_amount}</span>
         </div>
         <div className="w-full flex flex-col gap-2 items-center justify-center mt-auto mb-4">

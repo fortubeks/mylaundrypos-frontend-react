@@ -22,6 +22,7 @@ export default function BookingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  const [areaId, setAreaId] = useState("");
   const [step, setStep] = useState(0);
   const [selectedItems, setSelectedItems] = useState({});
   const [serviceType, setServiceType] = useState("dropoff");
@@ -98,7 +99,10 @@ export default function BookingPage() {
       return { ...s, quantity: qty, subtotal: s.price * qty };
     });
 
-  const total = cartItems.reduce((sum, i) => sum + i.subtotal, 0);
+  const areas = serviceType === "pickup" ? laundry?.pickup_areas ?? [] : [];
+  const area = areas.find(a => String(a.id) === areaId);
+  const total = cartItems.reduce((sum, i) => sum + Math.round(i.subtotal * 100), Math.round(Number(area?.fee ?? 0) * 100)) / 100;
+  const transport = area && <div className="flex justify-between gap-2 text-sm my-2"><span>Pickup · {area.name}</span><strong>₦{Number(area.fee).toLocaleString()}</strong></div>;
 
   function updateQty(id, delta) {
     setSelectedItems((prev) => {
@@ -109,7 +113,8 @@ export default function BookingPage() {
   }
 
   function canGoNext() {
-    if (step === 0) return true; // services are optional
+    if (areas.length && !area) return false;
+    if (step === 0) return Boolean(laundry?.[serviceType + "_enabled"]); // services are optional
     if (step === 1) {
       const { customer_name, customer_phone, pickup_address } = form;
       if (!customer_name || !customer_phone) return false;
@@ -127,6 +132,8 @@ export default function BookingPage() {
         customer_phone: form.customer_phone,
         customer_email: form.customer_email || undefined,
         service_type: serviceType,
+        pickup_area_id: area?.id,
+        expected_total: total,
         pickup_address:
           serviceType === "pickup" ? form.pickup_address : undefined,
         preferred_date: form.preferred_date || undefined,
@@ -266,6 +273,13 @@ export default function BookingPage() {
               </div>
             )}
 
+            {areas.length > 0 && <label className="block bg-white rounded-2xl p-4 mb-4 text-sm font-semibold">
+              Pickup area and transport cost
+              <select required className="mt-2 block w-full p-3 rounded-lg border bg-white" value={areaId} onChange={e => setAreaId(e.target.value)}>
+                <option value="">Choose your pickup area</option>
+                {areas.map(a => <option key={a.id} value={a.id}>{a.name} · ₦{Number(a.fee).toLocaleString()}</option>)}
+              </select>
+            </label>}
             {/* Services list */}
             {Object.entries(grouped).map(([cat, items]) => (
               <div
@@ -337,7 +351,7 @@ export default function BookingPage() {
 
           {/* Sticky footer: summary + continue button */}
           <div className="shrink-0 pt-3 pb-6 bg-[#f6f9ff]">
-            {cartItems.length > 0 && (
+            {(cartItems.length > 0 || area) && (
               <div className="bg-white rounded-2xl p-4 shadow-sm mb-3 border border-gray-100">
                 <p className="text-xs text-gray-500 font-medium mb-2 uppercase tracking-wide">
                   Selected ({cartItems.length} service
@@ -355,6 +369,7 @@ export default function BookingPage() {
                     </div>
                   ))}
                 </div>
+                {transport}
                 <div className="flex justify-between font-bold border-t border-gray-100 pt-2">
                   <span>Total</span>
                   <span className="text-primary">
@@ -376,6 +391,7 @@ export default function BookingPage() {
                 <FiArrowLeft />
               </button>
               <button
+                disabled={!canGoNext()}
                 onClick={() => setStep(1)}
                 className="flex-1 bg-primary text-white rounded-xl py-3.5 font-semibold flex items-center justify-center gap-2 hover:bg-blue-600 transition-colors"
               >
@@ -546,7 +562,7 @@ export default function BookingPage() {
                 <h2 className="font-bold text-gray-800 text-base mb-4">
                   Order Summary
                 </h2>
-                {cartItems.length > 0 ? (
+                {cartItems.length > 0 || area ? (
                   <div className="space-y-3">
                     {cartItems.map((i) => (
                       <div
@@ -566,6 +582,8 @@ export default function BookingPage() {
                         </div>
                       </div>
                     ))}
+                    {transport}
+                    {!cartItems.length && <p>Only transport is included. Services will be priced after pickup.</p>}
                     <div className="border-t border-gray-100 pt-3 flex justify-between">
                       <span className="font-bold text-gray-800">Total</span>
                       <span className="font-extrabold text-primary text-lg">
@@ -629,10 +647,9 @@ export default function BookingPage() {
                   📌 Next Steps After Booking
                 </p>
                 <p>
-                  After confirming, you will receive a{" "}
-                  <strong>booking code</strong>. Transfer the total amount to{" "}
-                  {laundry.name}'s bank account and show the code when they
-                  collect your items.
+                  Keep your booking code. {total > 0 && laundry.account_number
+                    ? "Transfer the total to the account shown after confirmation and use the code as your reference."
+                    : "Contact the laundry to confirm payment arrangements."}
                 </p>
               </div>
             </div>

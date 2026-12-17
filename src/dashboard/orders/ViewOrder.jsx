@@ -136,7 +136,7 @@ export default function ViewOrder() {
       return {
         ...prev,
         items: updatedItems,
-        total_amount: calculateTotal(updatedItems),
+        total_amount: calculateTotal(updatedItems) + Number(item?.transport_fee || 0),
       };
     });
   };
@@ -180,6 +180,8 @@ export default function ViewOrder() {
     return errors;
   };
 
+  const orderTotal = Math.round((calculateTotal(form.items) + Number(item?.transport_fee || 0)) * 100) / 100;
+
   const submit = async (e) => {
     e.preventDefault();
 
@@ -196,7 +198,7 @@ export default function ViewOrder() {
 
     const payload = {
       customer_id: form.customer?.id,
-      total_amount: form.total_amount,
+      total_amount: orderTotal,
       order_date: form.order_date,
       due_date: form.due_date,
       notes: form.notes?.trim() || undefined,
@@ -437,9 +439,10 @@ export default function ViewOrder() {
               ))}
             </div>
           )}
+          {item?.pickup_area && <p>Pickup · {item.pickup_area} — ₦{Number(item.transport_fee).toLocaleString()}</p>}
           <div className="flex justify-between items-center">
             <h4 className="font-bold text-lg">Total Amount</h4>
-            <span className="font-bold text-xl">₦{form.total_amount}</span>
+            <span className="font-bold text-xl">₦{orderTotal}</span>
           </div>
           <div className="w-full flex flex-col gap-2 items-center justify-center mt-auto mb-4">
             <Button
@@ -495,7 +498,7 @@ export default function ViewOrder() {
                     <span>{formatDate(payment.created_at)}</span>
                   </TableCell>
                   <TableCell className="px-2 py-2 text-start">
-                    {payment.mode_of_payment}
+                    {payment.mode_of_payment.replaceAll("_", " ")} {payment.bank_label}
                   </TableCell>
                   <TableCell className="px-2 py-2 text-start">
                     ₦{payment.amount}

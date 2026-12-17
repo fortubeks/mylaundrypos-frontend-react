@@ -243,8 +243,9 @@ export default function ReceiptModal({
             <div class="summary">
               <div class="summary-row">
                 <span>Subtotal:</span>
-                <span>₦${(order.total_amount || 0).toLocaleString("en-NG")}</span>
+                <span>₦${(Number(order.total_amount) - Number(order.transport_fee || 0)).toLocaleString("en-NG")}</span>
               </div>
+              ${order.pickup_area ? '<div class="summary-row">Pickup transport · ₦' + Number(order.transport_fee).toLocaleString() + '</div>' : ""}
               <div class="summary-row total">
                 <span>TOTAL AMOUNT:</span>
                 <span>₦${(order.total_amount || 0).toLocaleString("en-NG")}</span>
@@ -386,8 +387,9 @@ export default function ReceiptModal({
           <div className="border-t-2 border-b-2 border-gray-300 py-4 mb-6">
             <div className="flex justify-between text-sm mb-2">
               <span>Subtotal:</span>
-              <span>₦{(order.total_amount || 0).toLocaleString("en-NG")}</span>
+              <span>₦{(Number(order.total_amount) - Number(order.transport_fee || 0)).toLocaleString("en-NG")}</span>
             </div>
+            {order.pickup_area && <p>Pickup · {order.pickup_area} — ₦{Number(order.transport_fee).toLocaleString()}</p>}
             <div className="flex justify-between text-lg font-bold">
               <span>TOTAL AMOUNT:</span>
               <span>₦{(order.total_amount || 0).toLocaleString("en-NG")}</span>

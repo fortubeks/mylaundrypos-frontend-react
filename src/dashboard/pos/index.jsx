@@ -1,3 +1,4 @@
+import ReceivingBank from "../ReceivingBank";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -347,6 +348,7 @@ export default function PointOfSale() {
   const [orderDate, setOrderDate] = useState(today);
   const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");
+  const [bank, setBank] = useState("");
   const [method, setMethod] = useState("cash");
   const [amountInput, setAmountInput] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -374,6 +376,7 @@ export default function PointOfSale() {
       (item.type === "product" && Number(item.quantity) > Number(item.stock)),
   );
   const invalidPayment =
+    (method === "bank_transfer" && !bank) ||
     tenderedText === "" ||
     !Number.isFinite(Number(tenderedText)) ||
     tenderedCents < retailCents ||
@@ -546,7 +549,7 @@ export default function PointOfSale() {
         id: item.id,
         quantity: String(item.quantity),
       })),
-      payment: { method, amount: tenderedText },
+      payment: { method, amount: tenderedText, collection_account_id: method === "bank_transfer" ? bank : undefined },
     };
     requestInFlight.current = true;
     setBusy(true);
@@ -555,6 +558,8 @@ export default function PointOfSale() {
     try {
       const res = await RequestService.post("/pos/checkouts", payload);
       setReceipt(res.data.data);
+      setBank("");
+      setMethod("cash");
       setCart([]);
       setCustomer(null);
       setAmountInput(null);
@@ -585,6 +590,8 @@ export default function PointOfSale() {
   };
   const clearCart = () => {
     if (window.confirm("Clear this cart?")) {
+      setBank("");
+      setMethod("cash");
       setCart([]);
       setAmountInput(null);
       setError("");
@@ -1046,13 +1053,14 @@ export default function PointOfSale() {
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
+                  {method === "bank_transfer" && <ReceivingBank value={bank} onChange={setBank} disabled={locked}/>}
                   <label className="text-sm">
                     Payment method
                     <select
                       className={`${inputClass} mt-1`}
                       value={method}
                       disabled={locked}
-                      onChange={(e) => setMethod(e.target.value)}
+                      onChange={(e) => { setBank(""); setMethod(e.target.value); }}
                     >
                       <option value="cash">Cash</option>
                       <option value="card">Card</option>
@@ -1097,8 +1105,9 @@ export default function PointOfSale() {
                 </p>
                 {invalidPayment && cart.length > 0 && (
                   <p className="text-xs text-red-700">
-                    Cover the retail total in full; non-cash payments cannot
-                    exceed the checkout total.
+                    {method === "bank_transfer" && !bank
+                      ? "Select the account that received this transfer."
+                      : "Cover the retail total in full. Non-cash payments cannot exceed the checkout total."}
                   </p>
                 )}
                 {error && (
