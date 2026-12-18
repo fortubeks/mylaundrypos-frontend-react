@@ -14,6 +14,8 @@ import {
   setSubscriptionLoading,
 } from "../store/slices/userSlice";
 
+const IDLE_TIMEOUT_MS = 8 * 60 * 60 * 1000;
+
 function getTutorialStorageKey() {
   try {
     const auth = JSON.parse(localStorage.getItem("laundry::auth") || "{}");
@@ -67,7 +69,7 @@ export default function Dashboard() {
 
   useIdleTimer({
     ref: idleTimerRef,
-    timeout: 1000 * 60 * 60,
+    timeout: IDLE_TIMEOUT_MS,
     onIdle,
     // onActive,
     // onAction,
@@ -82,7 +84,7 @@ export default function Dashboard() {
         const hiddenTime = localStorage.getItem("hiddenTime");
         if (hiddenTime) {
           const timeAway = Date.now() - Number(hiddenTime);
-          if (timeAway > 1000 * 60 * 60) {
+          if (timeAway > IDLE_TIMEOUT_MS) {
             handleLogout();
           } else {
             localStorage.removeItem("hiddenTime");

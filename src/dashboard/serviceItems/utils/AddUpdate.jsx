@@ -6,6 +6,20 @@ import toast from "../../../utils/Toast";
 import { SelectDropDownImage } from "../../../utils/SelectDropdownImage";
 import { cleanUpErr, RequestService } from "../../../services";
 
+async function loadOptions(endpoint, isActive) {
+  const options = [];
+  let page = 1;
+  while (isActive()) {
+    const response = await RequestService.getParam(endpoint, { page, per_page: 100 });
+    const { data, last_page } = response.data.data;
+    options.push(...data);
+    if (!Number.isInteger(last_page)) throw new Error('Invalid pagination');
+    if (page >= last_page) break;
+    page++;
+  }
+  return options;
+}
+
 export default function AddUpdate({ setShowCreate, item, fetch }) {
   const [loading, setLoading] = useState(false);
   const [category, setCategory] = useState(item?.category || null);
@@ -32,32 +46,31 @@ export default function AddUpdate({ setShowCreate, item, fetch }) {
   const [serviceCategories, setServiceCategories] = useState([]);
   const [laundryItems, setLaundryItems] = useState([]);
 
-  useEffect(() => {
-    const fetch = async () => {
-      try {
-        const response = await RequestService.get("/service-categories");
-        setServiceCategories(response.data.data.data);
-      } catch (error) {
-        console.log(error);
-      }
-    };
-
-    fetch();
-  }, []);
+  const [optionsStatus, setOptionsStatus] = useState("loading");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const fetch = async () => {
-      try {
-        const res = await RequestService.get("/laundry-items");
-        const laundryItems = res.data.data.data;
-        setLaundryItems(laundryItems);
-      } catch (error) {
-        console.log(error);
-      }
+    let active = true;
+    const isActive = () => active;
+    setOptionsStatus("loading");
+    Promise.all([
+      loadOptions("/service-categories", isActive),
+      loadOptions("/laundry-items", isActive),
+    ])
+      .then(([categories, items]) => {
+        if (!active) return;
+        setServiceCategories(categories);
+        setLaundryItems(items);
+        setOptionsStatus("ready");
+      })
+      .catch(() => {
+        if (active) setOptionsStatus("error");
+        active = false;
+      });
+    return () => {
+      active = false;
     };
-
-    fetch();
-  }, []);
+  }, [attempt]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -124,18 +137,35 @@ export default function AddUpdate({ setShowCreate, item, fetch }) {
             selected={price}
             setSelected={setPrice}
           />
-          <SelectDropDownImage
-            items={serviceCategories}
-            selected={category}
-            setSelected={setCategory}
-            placeholder="Service Category"
-          />
-          <SelectDropDownImage
-            items={laundryItems}
-            selected={laundryItem}
-            setSelected={setLaundryItem}
-            placeholder="Laundry Item"
-          />
+          {optionsStatus === "loading" ? (
+            <p role="status">Loading categories and laundry items?</p>
+          ) : optionsStatus === "error" ? (
+            <div role="alert" className="text-sm">
+              Could not load categories and laundry items.{" "}
+              <button
+                type="button"
+                className="font-semibold text-primary"
+                onClick={() => setAttempt((value) => value + 1)}
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <>
+              <SelectDropDownImage
+                items={serviceCategories}
+                selected={category}
+                setSelected={setCategory}
+                placeholder="Service Category"
+              />
+              <SelectDropDownImage
+                items={laundryItems}
+                selected={laundryItem}
+                setSelected={setLaundryItem}
+                placeholder="Laundry Item"
+              />
+            </>
+          )}
           <SelectDropDownImage
             items={[
               { name: "Per Item", value: "per_item" },
@@ -157,6 +187,7 @@ export default function AddUpdate({ setShowCreate, item, fetch }) {
             name={item ? "Update Service Item" : "Add Service Item"}
             width="100%"
             onClick={submit}
+            disabled={optionsStatus === "ready"}
             loading={loading}
           />
         </div>

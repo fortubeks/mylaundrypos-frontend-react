@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { PublicService } from "../services";
 import { BarLoader } from "../utils/Loader";
@@ -9,6 +9,7 @@ import {
   FiMinus,
   FiPlus,
   FiCopy,
+  FiSearch,
 } from "react-icons/fi";
 
 const STEPS = ["Select Services", "Your Details", "Confirm & Pay"];
@@ -19,6 +20,9 @@ export default function BookingPage() {
 
   const [laundry, setLaundry] = useState(null);
   const [services, setServices] = useState([]);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("");
+  const filterStart = useRef(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -84,13 +88,34 @@ export default function BookingPage() {
     );
   }
 
-  // Group services by category
-  const grouped = services.reduce((acc, s) => {
-    const cat = s.category?.name || "Other";
+  const categoryName = (service) => service.category?.name || "Other";
+  const categories = [...new Set(services.map(categoryName))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  const query = search.trim().toLowerCase();
+  const visibleServices = services.filter((service) => {
+    const name = categoryName(service);
+    return (
+      (!category || category === name) &&
+      [service.name, name, service.laundry_item?.name].some((text) =>
+        text?.toLowerCase().includes(query),
+      )
+    );
+  });
+  const grouped = visibleServices.reduce((acc, s) => {
+    const cat = categoryName(s);
     if (!acc[cat]) acc[cat] = [];
     acc[cat].push(s);
     return acc;
-  }, {});
+  }, Object.create(null));
+
+  function filterServices(text, group) {
+    setSearch(text);
+    setCategory(group);
+    const anchor = filterStart.current;
+    const list = anchor?.parentElement;
+    if (list && list.scrollTop > anchor.offsetTop) list.scrollTop = anchor.offsetTop;
+  }
 
   const cartItems = Object.entries(selectedItems)
     .filter(([, qty]) => qty > 0)
@@ -231,7 +256,7 @@ export default function BookingPage() {
           </div>
 
           {/* Scrollable services area */}
-          <div className="flex-1 overflow-y-auto pb-2">
+          <div className="relative flex-1 overflow-y-auto pb-2">
             {/* Service type selector */}
             {laundry.pickup_enabled && laundry.dropoff_enabled && (
               <div className="bg-white rounded-2xl p-4 mb-4 shadow-sm">
@@ -280,6 +305,46 @@ export default function BookingPage() {
                 {areas.map(a => <option key={a.id} value={a.id}>{a.name} · ₦{Number(a.fee).toLocaleString()}</option>)}
               </select>
             </label>}
+            <div ref={filterStart} />
+            <div className="sticky top-0 z-10 bg-[#f6f9ff] pb-3 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_12rem] gap-2">
+                <label className="relative min-w-0">
+                  <FiSearch className="absolute left-3 top-3.5 text-gray-400" />
+                  <input
+                    type="search"
+                    aria-label="Search services"
+                    placeholder="Search services"
+                    className="w-full rounded-xl border bg-white py-2.5 pl-9 pr-3 text-base focus:border-primary"
+                    value={search}
+                    onChange={(e) => filterServices(e.target.value, category)}
+                  />
+                </label>
+                <select
+                  aria-label="Service category"
+                  className="min-w-0 w-full rounded-xl border bg-white px-3 py-2.5 text-sm"
+                  value={category}
+                  onChange={(e) => filterServices(search, e.target.value)}
+                >
+                  <option value="">All categories</option>
+                  {categories.map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </div>
+              <div className="mt-2 flex justify-between text-xs text-gray-600">
+                <span role="status">
+                  {visibleServices.length} of {services.length} services
+                </span>
+                {(search || category) && (
+                  <button className="font-semibold text-primary" onClick={() => filterServices("", "")}>
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            </div>
+            {!visibleServices.length && (
+              <p className="rounded-xl bg-white p-5 text-center text-sm text-gray-600">
+                {services.length ? "No matching services. Try another name or category." : "No services are listed yet."}
+              </p>
+            )}
             {/* Services list */}
             {Object.entries(grouped).map(([cat, items]) => (
               <div
@@ -357,7 +422,7 @@ export default function BookingPage() {
                   Selected ({cartItems.length} service
                   {cartItems.length > 1 ? "s" : ""})
                 </p>
-                <div className="space-y-1 mb-3">
+                <div className="space-y-1 mb-3 max-h-[15vh] overflow-y-auto">
                   {cartItems.map((i) => (
                     <div key={i.id} className="flex justify-between text-sm">
                       <span className="text-gray-600">
